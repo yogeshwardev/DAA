@@ -1,0 +1,361 @@
+{
+  "vocabulary_size": 82834,
+  "seed": 2026,
+  "module1": {
+    "words": 82834,
+    "nodes": 204931,
+    "build_s": 0.465,
+    "memory_mb": 42.4,
+    "bytes_per_word": 512,
+    "search_us_avg": 1.783,
+    "search_us_by_length": {
+      "3": 0.627,
+      "6": 1.029,
+      "9": 1.319,
+      "12": 1.885
+    },
+    "avg_word_length": 8.09
+  },
+  "module2": {
+    "queries": 4438,
+    "latency_ms": {
+      "pruned": {
+        "avg": 0.068,
+        "p95": 0.167,
+        "max": 0.438
+      },
+      "plain": {
+        "avg": 5.513,
+        "p95": 22.437,
+        "max": 65.734
+      }
+    },
+    "nodes_visited_avg": {
+      "pruned": 109.3,
+      "plain": 4238.2
+    },
+    "hit_rate_pct": {
+      "k5_p1": 35.4,
+      "k5_p2": 52.8,
+      "k5_p3": 75.5,
+      "k5_p4": 90.2,
+      "k10_p1": 45.1,
+      "k10_p2": 63.4,
+      "k10_p3": 86.3,
+      "k10_p4": 96.2
+    },
+    "target_ms": 50
+  },
+  "module3_accuracy": {
+    "real": {
+      "cases": 165,
+      "top1": 156,
+      "top3": 163,
+      "top1_pct": 94.5,
+      "top3_pct": 98.8,
+      "avg_ms": 29.48,
+      "p95_ms": 87.07,
+      "sample_failures": [
+        [
+          "basicly",
+          "basically",
+          [
+            "basic",
+            "easily",
+            "basically"
+          ]
+        ],
+        [
+          "collegue",
+          "colleague",
+          [
+            "college",
+            "colleague"
+          ]
+        ],
+        [
+          "sieze",
+          "seize",
+          [
+            "size",
+            "seize",
+            "siege"
+          ]
+        ],
+        [
+          "tounge",
+          "tongue",
+          [
+            "lounge"
+          ]
+        ],
+        [
+          "fourty",
+          "forty",
+          [
+            "fourth",
+            "forty"
+          ]
+        ],
+        [
+          "naturaly",
+          "naturally",
+          [
+            "natural",
+            "naturally",
+            "naturals"
+          ]
+        ],
+        [
+          "peice",
+          "piece",
+          [
+            "price",
+            "piece",
+            "peace"
+          ]
+        ],
+        [
+          "bizzare",
+          "bizarre",
+          [
+            "blizzard",
+            "bizarre",
+            "buzzard"
+          ]
+        ],
+        [
+          "incidently",
+          "incidentally",
+          [
+            "incident",
+            "incidents",
+            "incidental"
+          ]
+        ]
+      ]
+    },
+    "synthetic": {
+      "cases": 500,
+      "top1": 456,
+      "top3": 496,
+      "top1_pct": 91.2,
+      "top3_pct": 99.2,
+      "avg_ms": 13.27,
+      "p95_ms": 31.4,
+      "sample_failures": [
+        [
+          "seate",
+          "senate",
+          [
+            "state",
+            "senate",
+            "seats"
+          ]
+        ],
+        [
+          "guno",
+          "guns",
+          [
+            "gun",
+            "guns",
+            "gino"
+          ]
+        ],
+        [
+          "mett",
+          "matt",
+          [
+            "met",
+            "meet",
+            "matt"
+          ]
+        ],
+        [
+          "downs",
+          "towns",
+          [
+            "down",
+            "towns",
+            "owns"
+          ]
+        ],
+        [
+          "rink",
+          "drink",
+          [
+            "link",
+            "drink",
+            "risk"
+          ]
+        ],
+        [
+          "ace",
+          "race",
+          [
+            "are",
+            "face",
+            "race"
+          ]
+        ],
+        [
+          "odcs",
+          "odds",
+          [
+            "docs",
+            "odds",
+            "orcs"
+          ]
+        ],
+        [
+          "bolw",
+          "bowl",
+          [
+            "blow",
+            "bowl",
+            "bold"
+          ]
+        ],
+        [
+          "dole",
+          "done",
+          [
+            "role",
+            "done",
+            "sole"
+          ]
+        ],
+        [
+          "ltower",
+          "tower",
+          [
+            "lower",
+            "tower"
+          ]
+        ],
+        [
+          "peal",
+          "pearl",
+          [
+            "real",
+            "pearl",
+            "peak"
+          ]
+        ],
+        [
+          "chargev",
+          "charger",
+          [
+            "charge",
+            "charges",
+            "charged"
+          ]
+        ]
+      ]
+    },
+    "synthetic_top3_by_error": {
+      "insertion": 100.0,
+      "deletion": 97.5,
+      "substitution": 99.2,
+      "transposition": 100.0
+    }
+  },
+  "module3_bktree": {
+    "queries": 30,
+    "scaling": [
+      {
+        "N": 10000,
+        "bk_build_s": 1.78,
+        "bk_depth": 19,
+        "brute_ms_avg": 317.9,
+        "brute_comparisons": 10000,
+        "d1": {
+          "bk_ms_avg": 9.57,
+          "bk_bitparallel_ms_avg": 3.9,
+          "bk_comparisons_avg": 649,
+          "pct_of_vocab_compared": 6.49,
+          "speedup_vs_brute": 33.2,
+          "speedup_bitparallel_vs_brute": 81.6
+        },
+        "d2": {
+          "bk_ms_avg": 49.54,
+          "bk_bitparallel_ms_avg": 20.14,
+          "bk_comparisons_avg": 2862,
+          "pct_of_vocab_compared": 28.62,
+          "speedup_vs_brute": 6.4,
+          "speedup_bitparallel_vs_brute": 15.8
+        }
+      },
+      {
+        "N": 20000,
+        "bk_build_s": 3.17,
+        "bk_depth": 21,
+        "brute_ms_avg": 494.3,
+        "brute_comparisons": 20000,
+        "d1": {
+          "bk_ms_avg": 22.5,
+          "bk_bitparallel_ms_avg": 9.2,
+          "bk_comparisons_avg": 1042,
+          "pct_of_vocab_compared": 5.21,
+          "speedup_vs_brute": 22.0,
+          "speedup_bitparallel_vs_brute": 53.7
+        },
+        "d2": {
+          "bk_ms_avg": 112.26,
+          "bk_bitparallel_ms_avg": 42.75,
+          "bk_comparisons_avg": 5270,
+          "pct_of_vocab_compared": 26.35,
+          "speedup_vs_brute": 4.4,
+          "speedup_bitparallel_vs_brute": 11.6
+        }
+      },
+      {
+        "N": 40000,
+        "bk_build_s": 6.83,
+        "bk_depth": 21,
+        "brute_ms_avg": 899.1,
+        "brute_comparisons": 40000,
+        "d1": {
+          "bk_ms_avg": 31.24,
+          "bk_bitparallel_ms_avg": 13.59,
+          "bk_comparisons_avg": 1676,
+          "pct_of_vocab_compared": 4.19,
+          "speedup_vs_brute": 28.8,
+          "speedup_bitparallel_vs_brute": 66.1
+        },
+        "d2": {
+          "bk_ms_avg": 189.29,
+          "bk_bitparallel_ms_avg": 75.49,
+          "bk_comparisons_avg": 9742,
+          "pct_of_vocab_compared": 24.36,
+          "speedup_vs_brute": 4.7,
+          "speedup_bitparallel_vs_brute": 11.9
+        }
+      },
+      {
+        "N": 82834,
+        "bk_build_s": 15.51,
+        "bk_depth": 21,
+        "brute_ms_avg": 2713.8,
+        "brute_comparisons": 82834,
+        "d1": {
+          "bk_ms_avg": 82.78,
+          "bk_bitparallel_ms_avg": 34.19,
+          "bk_comparisons_avg": 2673,
+          "pct_of_vocab_compared": 3.23,
+          "speedup_vs_brute": 32.8,
+          "speedup_bitparallel_vs_brute": 79.4
+        },
+        "d2": {
+          "bk_ms_avg": 606.24,
+          "bk_bitparallel_ms_avg": 256.31,
+          "bk_comparisons_avg": 18344,
+          "pct_of_vocab_compared": 22.15,
+          "speedup_vs_brute": 4.5,
+          "speedup_bitparallel_vs_brute": 10.6
+        }
+      }
+    ],
+    "identical_to_brute_force": true
+  }
+}

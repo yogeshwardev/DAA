@@ -1,95 +1,92 @@
-# Typo Assistant — System-wide Spelling, Autocorrect & Next-word Prediction
+# Autocomplete and Spell-Suggestion Engine for Large Search Vocabularies
 
-A background Windows app that watches what you type in **any** application
-(Notepad, Word, browsers, VS Code, chat apps) and helps in three ways:
+**CSA0618 – Design and Analysis of Algorithms · Capstone Project**
+SIMATS School of Engineering, Saveetha Institute of Medical and Technical Sciences, Chennai
+Supervisor: **Dr Sairam**
 
-1. **Spelling suggestions** — a small popup near the text caret offers the
-   closest dictionary words while you type (`accomodat → accommodate`).
-2. **Autocorrect on space** — confident typos are fixed the moment you press
-   space (`teh → the`, `dont → don't`, `recieve → receive`). Press
-   **Backspace** right after to undo and teach it to leave that word alone.
-3. **Next-word prediction** — after a space, it predicts the likely next word
-   from an n-gram model (`thank → you`, `how → to`).
-
-Pick a suggestion with **Ctrl+1 / Ctrl+2 / Ctrl+3**. The app learns the words
-and phrases *you* type and blends them into its ranking. It lives in the system
-tray, can start with Windows, and never watches password managers or remote
-desktops.
-
-This is a CSA06 Design & Analysis of Algorithms capstone: the interesting part
-is the algorithms, below.
-
----
-
-## The algorithms (the DAA part)
-
-| Task | Algorithm | Why / complexity |
+| Register No. | Name | Module |
 |---|---|---|
-| Spelling correction | **SymSpell** (Symmetric Delete) over **Damerau–Levenshtein** distance | A naive corrector computes edit distance against all *N* words: `O(N · m · n)` per keystroke. SymSpell precomputes *delete*-only variants of every word, so a lookup is a handful of dictionary probes — **~O(1) average** for edit distance ≤ 2, independent of *N*. |
-| Error model (ranking) | **Noisy-channel** scoring | Among equally-distant candidates, rank by `P(word) · P(typo \| word)`. The error model scores real typing mistakes — a missed letter, two swapped neighbours (transposition), or hitting an **adjacent key** — far higher than an arbitrary substitution. Keyboard adjacency uses a QWERTY coordinate map. |
-| Context | **Bigram** language model | Candidates that commonly follow the previous word get a log-probability bonus (`say helo → hello`, not `help`). |
-| Word completion | **Sorted array + binary search** (`bisect`) | The prefix range is found in `O(log N)`; top-k by frequency with a heap. Short prefixes (1–3 chars) have their top-k **precomputed**, so huge ranges like `"th"` stay `O(1)`. |
-| Next-word prediction | **Bigram frequency table** | `P(next \| prev)` from a 243k-pair table, merged with pairs learned from the user. |
-| Learning | **Counters** (hash maps) | Words and word-pairs you type are counted and folded into the ranking with a log score; an unknown word becomes "known" after a couple of uses. |
+| 192465067 | N D Yogeshwar | Module 1 – Vocabulary Loading & Trie Construction |
+| 192373057 | P Harthik | Module 2 – Prefix Autocomplete with Top-k Heap |
+| 192373062 | G Abhinay | Module 3 – Spell Suggestion (Edit Distance DP), BK-Tree Optimisation & Interface |
 
-### Complexity summary
-- Lookup per keystroke: **O(1) average** (SymSpell) + **O(log N + k)** (completion).
-- Memory: `O(N · prefix_length)` for the delete index (bounded, prefix length 7).
-- Everything runs offline on ~83k words and ~243k bigrams; suggestions return
-  in well under a millisecond (see the benchmark note below).
+The engine suggests completions, corrects misspellings and predicts the next
+word. It ships in two forms:
 
----
-
-## Architecture
-
-```
-engine.py      pure algorithms: SymSpell corrector, error model, bigram
-               model, trie-style completion, learning. No Windows, fully tested.
-assistant.py   the typing state machine + global keyboard/mouse hooks (pynput).
-               The hook callback is tiny (just queues events); a worker thread
-               does the thinking so Windows never drops the hook.
-win32.py       ctypes wrappers: SendInput (inject text), GetGUIThreadInfo +
-               MSAA for caret position, per-window process name, topmost
-               no-activate overlay, DPI awareness, single-instance mutex.
-popup.py       the frameless, never-focused Tk suggestion popup.
-tray.py        system-tray icon and menu (pystray + Pillow).
-settings.py    JSON settings in %APPDATA%\TypoAssistant + autostart registry key.
-app.py         wires it all together; Tk main loop pumps the UI queue.
-```
-
-**Why the worker thread?** A low-level keyboard hook that blocks for more than a
-few hundred milliseconds is silently removed by Windows. So the hook only
-records events into a queue and returns immediately; a separate thread consumes
-them. Injected keystrokes are tagged (`dwExtraInfo`) so the hook ignores its own
-output and never loops.
-
-**Caret tracking** tries `GetGUIThreadInfo` first (classic Win32 controls) and
-falls back to **MSAA `OBJID_CARET`** (Chrome, Edge, Firefox, Office). If both
-fail it falls back to the mouse position.
+* **Typo Assistant for Windows**: a tray app that works in every application
+  (Word, browsers, chat, editors) through a global keyboard hook.
+* **Website + Typing Lab**: the same algorithms in JavaScript, with live
+  panels that show the Trie walk, the heap, the DP table and a BK-tree vs
+  brute-force race as you type.
 
 ---
 
-## Install & run
+## The three modules
+
+| Module | Data structure / algorithm | Complexity | Code |
+|---|---|---|---|
+| 1 | **Trie** over 82,834 words; each node stores the best frequency in its subtree | insert / search **O(L)** | `Trie` in `typo_assistant/algorithms.py` |
+| 2 | Prefix walk + DFS with a **min-heap of size k**; branches that cannot beat the heap minimum are pruned (branch and bound) | **O(L + S log k)** | `Trie.top_k` |
+| 3 | **Levenshtein DP** (full table, two-row and bit-parallel forms), **brute force**, and a **BK-tree** that searches only edges within [dist − d, dist + d] | DP **O(m × n)**, brute force **O(N × m × n)** | `levenshtein_*`, `brute_force_search`, `BKTree` |
+
+Candidates are ranked by a noisy-channel score: corpus frequency × a keyboard
+error model (missed letter, swapped neighbours, adjacent key) × bigram context
+with the previous word × words the user types often.
+
+## Measured results
+
+From `python benchmarks/run_benchmarks.py` (full results in
+[`benchmarks/RESULTS.md`](benchmarks/RESULTS.md)):
+
+| Metric | Result |
+|---|---|
+| Trie | 82,834 words → 204,931 nodes, built in 0.47 s, 42.4 MB; search 0.6 – 1.9 µs, linear in L |
+| Autocomplete latency (k = 5) | **0.068 ms** average, 0.167 ms p95 (target < 50 ms) |
+| Pruning | 109 nodes visited on average vs 4,238 without pruning (**39× fewer**) |
+| Top-k hit rate after 4 letters | 90.2% (k = 5), **96.2%** (k = 10) |
+| Real misspellings (165) | **94.5%** fixed at rank 1, **98.8%** in the top 3 |
+| Synthetic typos (500) | 91.2% at rank 1, 99.2% in the top 3 |
+| BK-tree vs brute force | **22 – 33× faster** at d = 1, 4.4 – 6.4× at d = 2, identical results |
+
+## Windows app
 
 ```powershell
 pip install -r requirements.txt
-pythonw TypoAssistant.pyw      # or:  python -m typo_assistant
+pythonw TypoAssistant.pyw
 ```
 
-A tray icon appears; typing help starts after the dictionaries finish loading
-(a second or two). Right-click the tray icon to toggle features, enable
-**Start with Windows**, or quit.
-
-### Build a standalone .exe (no Python needed)
+or build the one-file executable (no Python needed to run it):
 
 ```powershell
 pip install pyinstaller
 python build_exe.py
 ```
 
-Produces `dist\TypoAssistant.exe` (~32 MB, dictionaries bundled).
+which creates `dist\TypoAssistant.exe`. The **Ab** icon appears in the tray;
+right-click it to pause, toggle features, or turn on **Start with Windows**.
 
----
+| Key | Action |
+|---|---|
+| `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | Replace the word with suggestion 1, 2 or 3 |
+| `Space` | Autocorrect a confident typo, or show “replace …” fixes for a wrong word |
+| `Backspace` right after a fix | Undo it; that word is never corrected again |
+| `Esc` | Hide the popup |
+
+How it stays responsive: the keyboard hook only queues events; a worker thread
+processes a whole burst of keystrokes before computing suggestions once, and
+looks the caret position up once per word. Injected keys carry a tag so the
+hook ignores its own output, and clicks on the popup are handled by the mouse
+hook so the app you type in never loses focus.
+
+## Website
+
+```powershell
+python -m http.server 8765 --directory website
+```
+
+Then open <http://localhost:8765>. `index.html` is the landing page;
+`playground.html` is the Typing Lab, with sample scripts and an **Off** mode
+that turns it into a plain editor for testing the Windows app.
 
 ## Tests
 
@@ -97,29 +94,29 @@ Produces `dist\TypoAssistant.exe` (~32 MB, dictionaries bundled).
 python -m unittest discover -s tests -t .
 ```
 
-20 tests: the engine (correction, completion, prediction, learning,
-persistence) and the full typing state machine driven deterministically with
-the Win32 send-calls mocked — autocorrect-on-space, popup accept, undo, context
-reset, disabled/off modes, and code identifiers left untouched.
+38 tests:
 
----
+* `test_algorithms.py`: Trie, top-k against a sorting reference, all four
+  edit-distance implementations against each other, BK-tree against brute force.
+* `test_engine.py`: corrections, completion, prediction, learning, persistence.
+* `test_assistant.py`: the typing state machine with Win32 calls mocked: Ctrl+1
+  replaces (never appends), “replace …” after Space, undo, modifier keys,
+  next-word chains.
 
-## Controls
+## Layout
 
-| Key | Action |
-|---|---|
-| `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | Accept the 1st / 2nd / 3rd suggestion |
-| `Space` | Autocorrect the word just typed (if confident) |
-| `Backspace` (right after an autocorrect) | Undo it and stop correcting that word |
-| `Esc` | Dismiss the popup |
+```
+typo_assistant/    algorithms.py (modules 1-3), engine.py (ranking), assistant.py (state machine),
+                   win32.py, popup.py, tray.py, settings.py, app.py, data/ (word lists)
+website/           index.html, playground.html, css/, js/engine.js (JS port), data/
+benchmarks/        run_benchmarks.py, results.json, RESULTS.md
+presentation/      capstone slides (PDF)
+tests/             38 unit tests
+```
 
-## Privacy
+## Data
 
-Everything is offline. Learned words live only in
-`%APPDATA%\TypoAssistant\learned.json`. Typing is ignored in known password
-managers and remote-desktop windows (configurable in `settings.py`). Nothing is
-sent anywhere.
-
----
-
-*CSA06 — Design and Analysis of Algorithms capstone. N D Yogeshwar.*
+Word and bigram frequencies come from the SymSpell project (MIT License), see
+`typo_assistant/data/NOTICE.txt`. All algorithms here are implemented from
+scratch. Learned words stay on the user's machine (`%APPDATA%\TypoAssistant`,
+or browser `localStorage` for the website).

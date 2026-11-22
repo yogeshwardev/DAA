@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Typo Assistant — Autocomplete &amp; Spell Suggestion Everywhere</title>
+<meta name="description" content="System-wide autocomplete, spelling suggestions, autocorrect and next-word prediction for Windows, built on a Trie, a top-k min-heap, edit-distance DP and a BK-tree.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%236a3df5%22/%3E%3Cstop offset=%221%22 stop-color=%22%2300b3c7%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22url(%23g)%22/%3E%3Ctext x=%2232%22 y=%2242%22 font-family=%22Arial%22 font-weight=%22bold%22 font-size=%2228%22 fill=%22white%22 text-anchor=%22middle%22%3EAb%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="index.html"><span class="brand-mark">Ab</span> Typo Assistant</a>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#results">Results</a>
+      <a href="#team">Team</a>
+      <a href="#download">Download</a>
+    </div>
+    <a class="btn btn-primary btn-sm" href="playground.html">Open Typing Lab →</a>
+  </div>
+</nav>
+
+<!-- ============================================================ HERO -->
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow reveal"><span class="dot"></span> CSA0618 · Design &amp; Analysis of Algorithms Capstone</span>
+      <h1 class="reveal d1">Type anywhere.<br><span class="grad">Never mistype again.</span></h1>
+      <p class="lead reveal d2">A lightweight Windows assistant that suggests completions, fixes spelling mistakes and predicts your next word in <b>every app</b> on your laptop, powered by a Trie, a top-k min-heap, edit-distance DP and a BK-tree.</p>
+      <div class="cta reveal d3">
+        <a class="btn btn-primary" href="playground.html">Try it in your browser</a>
+        <a class="btn btn-ghost" href="#download">Download for Windows</a>
+      </div>
+      <div class="hero-meta reveal d3">
+        <span><b id="m-words">82,834</b> words</span>
+        <span><b id="m-latency">0.07 ms</b> autocomplete</span>
+        <span><b id="m-acc">94.5%</b> real typos fixed</span>
+      </div>
+    </div>
+
+    <div class="reveal d2">
+      <div class="mock" id="mock">
+        <div class="mock-bar"><i></i><i></i><i></i><span id="mock-app">Notepad — meeting-notes.txt</span></div>
+        <div class="mock-body" id="mock-body"></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ======================================================== FEATURES -->
+<section id="features">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">Features</div>
+      <h2>Helps you as you type, in every app</h2>
+      <p>It runs quietly in the system tray and works in Word, browsers, chat apps and code editors. Nothing to install per app, and nothing leaves your laptop.</p>
+    </div>
+    <div class="grid-3">
+      <div class="card reveal">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg></div>
+        <h3>Smart completion</h3>
+        <p>Type <b>algo</b> and get <b>algorithm</b>. The top-k heap ranks completions by frequency and by the word you typed before.</p>
+      </div>
+      <div class="card reveal d1">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17c2-3 4-3 6 0s4 3 6 0 4-3 4-3"/><path d="M5 7l3 3 6-6"/></svg></div>
+        <h3>Spelling suggestions</h3>
+        <p>Misspelt words get the three closest real words, found with edit-distance DP and a BK-tree instead of scanning the whole dictionary.</p>
+      </div>
+      <div class="card reveal d2">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></div>
+        <h3>Autocorrect on space</h3>
+        <p>Confident fixes like <b>teh → the</b> happen instantly. Press <b>Backspace</b> right after to undo, and it stops correcting that word.</p>
+      </div>
+      <div class="card reveal">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+        <h3>Next-word prediction</h3>
+        <p>After a space it predicts what comes next from a 243,000-pair bigram model: <b>thank → you</b>, <b>how → to</b>.</p>
+      </div>
+      <div class="card reveal d1">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></div>
+        <h3>Learns your words</h3>
+        <p>Names, slang and project terms you type often are learned and ranked higher, stored only on your machine.</p>
+      </div>
+      <div class="card reveal d2">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></div>
+        <h3>Private &amp; offline</h3>
+        <p>No cloud and no account. It skips password managers and remote desktops, and you can pause it from the tray at any time.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================== MODULES -->
+<section id="how" style="background:#f4f3fb">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">How it works</div>
+      <h2>Three modules, three classic algorithms</h2>
+      <p>Each keystroke goes through the same pipeline: look the prefix up in a Trie, rank completions with a size-k min-heap, and fall back to edit-distance search through a BK-tree when the word is misspelt.</p>
+    </div>
+    <div class="modules">
+      <div class="module reveal">
+        <div class="num">01</div>
+        <div>
+          <h3>Vocabulary loading &amp; Trie construction</h3>
+          <div class="who">Module lead: <b>N D Yogeshwar</b> · 192465067</div>
+          <ul>
+            <li>82,834 words with corpus frequencies loaded at start-up</li>
+            <li>Each word inserted character by character; shared prefixes share nodes</li>
+            <li>Every node stores the best frequency in its subtree, which Module 2 uses for pruning</li>
+          </ul>
+          <div class="badges"><span class="badge">insert O(L)</span><span class="badge">search O(L)</span><span class="badge cy">204,931 nodes</span></div>
+        </div>
+        <div class="viz"><div class="hint" style="font-family:var(--sans);color:var(--ink-3);font-size:12.5px;margin-bottom:12px">Walking the prefix <b>"algo"</b></div><div class="trie-row" id="trie-demo"></div><div id="trie-out" style="margin-top:14px;color:var(--ink-2)"></div></div>
+      </div>
+
+      <div class="module reveal">
+        <div class="num">02</div>
+        <div>
+          <h3>Prefix autocomplete with a top-k min-heap</h3>
+          <div class="who">Module lead: <b>P Harthik</b> · 192373057</div>
+          <ul>
+            <li>Walk to the prefix node, then explore its subtree</li>
+            <li>Keep only the k best words in a <b>min-heap</b>: the weakest sits on top and is replaced first</li>
+            <li>Skip any branch whose best frequency cannot beat the heap's minimum (branch and bound)</li>
+          </ul>
+          <div class="badges"><span class="badge">O(L + S log k)</span><span class="badge cy">0.07 ms avg</span><span class="badge cy">39× fewer nodes</span></div>
+        </div>
+        <div class="viz"><div class="hint" style="font-family:var(--sans);color:var(--ink-3);font-size:12.5px;margin-bottom:12px">Heap of size k = 5 for prefix <b>"th"</b> (amber = heap minimum)</div><div class="heap" id="heap-demo"></div></div>
+      </div>
+
+      <div class="module reveal">
+        <div class="num">03</div>
+        <div>
+          <h3>Spell suggestion with edit-distance DP &amp; a BK-tree</h3>
+          <div class="who">Module lead: <b>G Abhinay</b> · 192373062</div>
+          <ul>
+            <li>Levenshtein distance by dynamic programming over an (m+1) × (n+1) table</li>
+            <li>A BK-tree uses the triangle inequality to skip whole subtrees</li>
+            <li>Compared with brute force on the same test set, with the same results</li>
+          </ul>
+          <div class="badges"><span class="badge">DP O(m × n)</span><span class="badge">d = 1 – 2</span><span class="badge cy">up to 33× faster</span></div>
+        </div>
+        <div class="viz dp-wrap"><div class="hint" style="font-family:var(--sans);color:var(--ink-3);font-size:12.5px;margin-bottom:10px">DP table for <b>recieve → receive</b></div><table class="dp" id="dp-demo"></table></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================== RESULTS -->
+<section id="results">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">Measured results</div>
+      <h2>Fast enough for every keystroke</h2>
+      <p>All numbers come from <code>benchmarks/run_benchmarks.py</code> on the full 82,834-word vocabulary, with a fixed random seed so they can be reproduced.</p>
+    </div>
+    <div class="stats">
+      <div class="stat reveal"><div class="v" data-count="0.068" data-dec="3" data-suffix=" ms">0</div><div class="l">avg autocomplete latency (target &lt; 50 ms)</div></div>
+      <div class="stat reveal d1"><div class="v" data-count="94.5" data-dec="1" data-suffix="%">0</div><div class="l">real misspellings fixed at rank 1</div></div>
+      <div class="stat reveal d2"><div class="v" data-count="98.8" data-dec="1" data-suffix="%">0</div><div class="l">correct word in the top 3</div></div>
+      <div class="stat reveal d3"><div class="v" data-count="32.8" data-dec="1" data-suffix="×">0</div><div class="l">BK-tree speed-up, 82k words, d = 1</div></div>
+    </div>
+    <div class="two-col">
+      <div class="chart reveal">
+        <h3>BK-tree vs brute force</h3>
+        <div class="sub">Average time per query at distance d = 1, same Levenshtein DP</div>
+        <div class="bars" id="bk-bars"></div>
+        <div class="legend"><span><i style="background:#c4c8da"></i>Brute force</span><span><i style="background:linear-gradient(90deg,#6a3df5,#00b3c7)"></i>BK-tree</span></div>
+      </div>
+      <div class="chart reveal d1">
+        <h3>Top-k hit rate</h3>
+        <div class="sub">How often the intended word is in the top k after typing the first letters</div>
+        <div class="bars" id="hit-bars"></div>
+        <div class="legend"><span><i style="background:#c4c8da"></i>k = 5</span><span><i style="background:linear-gradient(90deg,#6a3df5,#00b3c7)"></i>k = 10</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================== SHORTCUTS -->
+<section style="padding-top:20px">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">Controls</div>
+      <h2>Four keys to remember</h2>
+    </div>
+    <div class="keys">
+      <div class="key-card reveal"><kbd class="big">Ctrl + 1 / 2 / 3</kbd><p>Replace the word with suggestion 1, 2 or 3</p></div>
+      <div class="key-card reveal d1"><kbd class="big">Space</kbd><p>Autocorrect a confident typo</p></div>
+      <div class="key-card reveal d2"><kbd class="big">Backspace</kbd><p>Right after a fix: undo it</p></div>
+      <div class="key-card reveal d3"><kbd class="big">Esc</kbd><p>Hide the popup</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================== TEAM -->
+<section id="team" style="background:#f4f3fb">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">Team</div>
+      <h2>Built by</h2>
+      <p>SIMATS School of Engineering, Saveetha Institute of Medical and Technical Sciences, Chennai. Supervisor: <b>Dr Sairam</b>.</p>
+    </div>
+    <div class="team">
+      <div class="card person reveal"><div class="avatar">NY</div><h3>N D Yogeshwar</h3><div class="role">Module 1 · Trie construction</div><div class="reg">192465067</div></div>
+      <div class="card person reveal d1"><div class="avatar">PH</div><h3>P Harthik</h3><div class="role">Module 2 · Top-k heap autocomplete</div><div class="reg">192373057</div></div>
+      <div class="card person reveal d2"><div class="avatar">GA</div><h3>G Abhinay</h3><div class="role">Module 3 · Edit distance, BK-tree &amp; interface</div><div class="reg">192373062</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================== DOWNLOAD -->
+<section id="download">
+  <div class="wrap">
+    <div class="download reveal">
+      <div>
+        <div class="kicker" style="color:#b9a8ff">Windows 10 / 11</div>
+        <h2>Get Typo Assistant</h2>
+        <p>One file, no installer, no Python needed. It starts in the tray, and you can turn on <b>Start with Windows</b> from the tray menu.</p>
+        <div class="cta" style="margin-top:22px">
+          <a class="btn btn-primary" href="https://github.com/yogeshwardev/DAA/tree/main/Capstone-Typo-Assistant" target="_blank" rel="noopener">Source &amp; build on GitHub</a>
+          <a class="btn btn-ghost" href="playground.html">Try the web version</a>
+        </div>
+      </div>
+      <ol>
+        <li>Build it: <code>python build_exe.py</code> creates <code>dist\TypoAssistant.exe</code></li>
+        <li>Double-click <code>TypoAssistant.exe</code>; the <b>Ab</b> icon appears in the tray</li>
+        <li>Type in any app. Pick a suggestion with <code>Ctrl+1</code></li>
+        <li>Right-click the tray icon to pause it or quit</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Typo Assistant · CSA0618 Design and Analysis of Algorithms · SIMATS</span>
+    <span>Autocomplete and Spell-Suggestion Engine for Large Search Vocabularies</span>
+  </div>
+</footer>
+
+<script src="js/engine.js"></script>
+<script src="js/landing.js"></script>
+</body>
+</html>

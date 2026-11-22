@@ -1,4 +1,8 @@
-"""Suggestion popup: a small topmost Tk window that never steals focus."""
+"""Suggestion popup: a small topmost Tk window that never steals focus.
+
+Clicks on it are caught by the global mouse hook (assistant.py) and never
+delivered to this window, so the app being typed in keeps keyboard focus.
+"""
 from __future__ import annotations
 
 import ctypes
@@ -7,15 +11,14 @@ import tkinter as tk
 
 from . import win32
 
-BG, FG, DIM, ACCENT, BORDER = "#1f1f1f", "#f2f2f2", "#9a9a9a", "#3a3a3a", "#4a4a4a"
-MODE_LABEL = {"spelling": "spelling", "complete": "complete", "next": "next word"}
+BG, FG, DIM, ACCENT, BORDER, WARN = "#1f1f1f", "#f2f2f2", "#9a9a9a", "#3a3a3a", "#4a4a4a", "#ffb4a8"
+MODE_LABEL = {"spelling": "spelling", "complete": "complete", "next": "next word", "fix": "replace"}
 IDLE_HIDE_S = 8.0
 
 
 class Popup:
-    def __init__(self, root: tk.Tk, on_pick):
+    def __init__(self, root: tk.Tk):
         self.root = root
-        self.on_pick = on_pick
         self.shown_at = 0.0
         self.visible = False
         root.overrideredirect(True)
@@ -27,14 +30,12 @@ class Popup:
         self.mode.grid(row=0, column=0, padx=(2, 8))
         self.cells = []
         for i in range(3):
-            cell = tk.Frame(self.frame, bg=BG, cursor="hand2")
+            cell = tk.Frame(self.frame, bg=BG)
             num = tk.Label(cell, text=f"Ctrl+{i + 1}", bg=ACCENT, fg=DIM,
                            font=("Segoe UI", 7), padx=3)
             word = tk.Label(cell, bg=BG, fg=FG, font=("Segoe UI", 10), padx=4)
             num.pack(side="left")
             word.pack(side="left")
-            for w in (cell, num, word):
-                w.bind("<Button-1>", lambda _e, i=i: self.on_pick(i))
             self.cells.append((cell, word))
         root.update_idletasks()
         self.hwnd = win32.root_hwnd(root.winfo_id())
@@ -46,8 +47,12 @@ class Popup:
             pass
         win32.hide(self.hwnd)
 
-    def show(self, mode, items, rect):
-        self.mode.config(text=MODE_LABEL.get(mode, ""))
+    def show(self, mode, items, rect, target=""):
+        """Show the popup under the caret. Returns (window rect, cell rects) in screen px."""
+        if mode == "fix" and target:
+            self.mode.config(text=f"replace “{target}”", fg=WARN)
+        else:
+            self.mode.config(text=MODE_LABEL.get(mode, ""), fg=DIM)
         for i, (cell, word) in enumerate(self.cells):
             if i < len(items):
                 word.config(text=items[i])
@@ -64,9 +69,15 @@ class Popup:
             y = cy - h - 4
         self.root.geometry(f"{w}x{h}+{x}+{y}")
         win32.show_no_activate(self.hwnd, x, y, w, h)
+        self.root.update_idletasks()
+        cells = []
+        for i, (cell, _word) in enumerate(self.cells[:len(items)]):
+            cx0 = x + 1 + cell.winfo_x() + self.frame.winfo_x() - 1
+            cy0 = y
+            cells.append((cx0, cy0, cx0 + cell.winfo_width(), y + h))
         self.visible = True
         self.shown_at = time.monotonic()
-        return (x, y, x + w, y + h)
+        return (x, y, x + w, y + h), cells
 
     def hide(self):
         if self.visible:

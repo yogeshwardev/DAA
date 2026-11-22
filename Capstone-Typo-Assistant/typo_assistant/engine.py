@@ -1,33 +1,34 @@
-"""Suggestion engine: spelling correction, word completion, next-word prediction.
+"""Suggestion engine: completion, spelling correction, next-word prediction.
 
-Algorithms
-----------
-* Spelling correction  - SymSpell (symmetric delete) over Damerau-Levenshtein
-  (optimal string alignment) distance. Lookup is ~O(1) average per candidate
-  delete instead of O(N * m * n) for a brute-force edit-distance scan.
-* Word completion      - sorted word list + binary search (bisect) for the
-  prefix range, O(log N + R). Short prefixes (1-3 chars) have their top-k
-  answers precomputed, so the huge ranges ("a", "th") stay O(1).
-* Next-word prediction - bigram language model P(next | prev) from a
-  243k-pair frequency table, merged with bigrams learned from the user.
-* Learning             - counters of words / word pairs the user types,
-  blended into the ranking with a log score.
+Built on the three capstone modules in algorithms.py:
+
+* Module 1 - the whole 82,834-word vocabulary lives in a Trie (O(L) lookups).
+* Module 2 - completions come from Trie.top_k: prefix walk + a size-k min-heap
+  with subtree-max pruning.
+* Module 3 - spelling candidates come from a BK-tree over the Levenshtein
+  metric (bit-parallel DP). A Trie check of the O(L) adjacent swaps adds
+  transpositions ('teh' -> 'the') at distance 1.
+
+Candidates are then ranked by a noisy-channel score: corpus frequency x a
+keyboard error model x bigram context x what the user has typed before.
 """
 from __future__ import annotations
 
-import bisect
-import heapq
-import importlib.resources
 import json
 import math
 import os
+import pickle
 import re
+import sys
 import threading
-from collections import Counter, defaultdict
+from collections import Counter, OrderedDict, defaultdict
 
-from symspellpy import SymSpell, Verbosity
+from .algorithms import BKTree, Trie, damerau_osa, levenshtein_bitparallel
 
 WORD_RE = re.compile(r"^[A-Za-z]+(?:'[A-Za-z]+)*$")
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+UNIGRAMS = os.path.join(DATA_DIR, "frequency_dictionary_en_82_765.txt")
+BIGRAMS = os.path.join(DATA_DIR, "frequency_bigramdictionary_en_243_342.txt")
 
 # Common apostrophe-less spellings the edit-distance search would rank badly.
 CONTRACTIONS = {
@@ -35,19 +36,19 @@ CONTRACTIONS = {
     "wasnt": "wasn't", "arent": "aren't", "werent": "weren't", "hasnt": "hasn't",
     "havent": "haven't", "hadnt": "hadn't", "couldnt": "couldn't",
     "shouldnt": "shouldn't", "wouldnt": "wouldn't", "mustnt": "mustn't",
-    "im": "I'm", "ive": "I've", "id": None, "youre": "you're", "youve": "you've",
+    "im": "I'm", "ive": "I've", "youre": "you're", "youve": "you've",
     "theyre": "they're", "theyve": "they've", "thats": "that's",
     "whats": "what's", "theres": "there's", "heres": "here's", "wheres": "where's",
     "hes": "he's", "shes": "she's", "itll": "it'll", "youll": "you'll",
-    "doesn't": None, "i": "I", "alot": "a lot",
+    "i": "I", "alot": "a lot",
 }
-CONTRACTIONS = {k: v for k, v in CONTRACTIONS.items() if v}
 
-PREFIX_CACHE_LEN = 3   # precompute top-k completions for prefixes up to this length
-PREFIX_CACHE_K = 25
+BK_VOCAB = 40000       # most frequent words indexed for spelling candidates
+BK_CACHE_VERSION = 1
+TOPK_POOL = 25         # completions pulled from the trie before re-ranking
 LEARN_WEIGHT = 1.5     # weight of log2(user count) against log10(corpus count)
-LEARN_THRESHOLD = 2    # unknown word becomes "known" after this many uses
-
+LEARN_THRESHOLD = 3    # unknown word becomes "known" after this many uses
+MIN_AUTOCORRECT_FREQ = 5000
 
 KEY_ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
 KEY_POS = {c: (r, i + 0.3 * r) for r, row in enumerate(KEY_ROWS) for i, c in enumerate(row)}
@@ -80,13 +81,12 @@ def typo_likelihood(typed: str, cand: str) -> float:
         i = next((j for j in range(len(cand)) if cand[j] != typed[j]), len(cand))
         if i > 0 and typed[i] == typed[i - 1]:
             return 4.0                               # key repeated by accident
-        return 1.0
     return 1.0
 
 
 def match_case(template: str, word: str) -> str:
     """Give `word` the capitalisation pattern of `template`."""
-    if word in ("I", "I'm", "I've", "I'll", "I'd"):
+    if word.startswith("I'") or word == "I":
         return word
     if len(template) > 1 and template.isupper():
         return word.upper()
@@ -99,11 +99,12 @@ class Engine:
     def __init__(self, data_dir: str | None = None):
         self.data_dir = data_dir
         self.lock = threading.RLock()
-        self.sym = SymSpell(max_dictionary_edit_distance=2, prefix_length=7)
+        self.trie = Trie()
+        self.bk = BKTree(metric=levenshtein_bitparallel)
         self.freq: dict[str, int] = {}
-        self.sorted_words: list[str] = []
-        self.prefix_top: dict[str, list[str]] = {}
         self.bigrams: dict[str, list[tuple[str, int]]] = {}
+        self.bigram_index: dict[str, dict[str, int]] = {}
+        self._cache: OrderedDict = OrderedDict()
         # learned from the user
         self.user_words: Counter = Counter()
         self.user_bigrams: dict[str, Counter] = defaultdict(Counter)
@@ -112,24 +113,16 @@ class Engine:
 
     # ------------------------------------------------------------------ load
     def load(self):
-        pkg = importlib.resources.files("symspellpy")
-        uni_path = str(pkg / "frequency_dictionary_en_82_765.txt")
-        bi_path = str(pkg / "frequency_bigramdictionary_en_243_342.txt")
-
-        if not self._load_symspell_cache():
-            self.sym.load_dictionary(uni_path, term_index=0, count_index=1, encoding="utf-8")
-            self._save_symspell_cache()
-
-        with open(uni_path, encoding="utf-8") as f:
+        with open(UNIGRAMS, encoding="utf-8") as f:
             for line in f:
                 parts = line.split()
                 if len(parts) == 2:
-                    self.freq[parts[0]] = int(parts[1])
-        self.sorted_words = sorted(self.freq)
-        self._build_prefix_cache()
-
+                    w, c = parts[0], int(parts[1])
+                    self.freq[w] = c
+                    self.trie.insert(w, c)                    # Module 1
+        self._load_bk()                                       # Module 3
         bi: dict[str, list[tuple[str, int]]] = defaultdict(list)
-        with open(bi_path, encoding="utf-8") as f:
+        with open(BIGRAMS, encoding="utf-8") as f:
             for line in f:
                 parts = line.split()
                 if len(parts) == 3:
@@ -137,41 +130,41 @@ class Engine:
         for lst in bi.values():
             lst.sort(key=lambda t: -t[1])
         self.bigrams = dict(bi)
+        self.bigram_index = {k: dict(v) for k, v in self.bigrams.items()}
         self._load_learned()
 
-    def _cache_path(self):
-        return os.path.join(self.data_dir, "symspell.pickle") if self.data_dir else None
-
-    def _load_symspell_cache(self) -> bool:
-        p = self._cache_path()
-        if p and os.path.exists(p):
+    def _load_bk(self):
+        cache = os.path.join(self.data_dir, f"bktree_v{BK_CACHE_VERSION}.pickle") if self.data_dir else None
+        if cache and os.path.exists(cache):
             try:
-                return bool(self.sym.load_pickle(p))
+                with open(cache, "rb") as f:
+                    self.bk.root, self.bk.size = pickle.load(f)
+                return
             except Exception:
                 pass
-        return False
-
-    def _save_symspell_cache(self):
-        p = self._cache_path()
-        if p:
+        top = sorted(self.freq, key=self.freq.__getitem__, reverse=True)[:BK_VOCAB]
+        for w in top:
+            self.bk.add(w)
+        if cache:
+            old = sys.getrecursionlimit()
+            sys.setrecursionlimit(max(old, 20000))
             try:
-                self.sym.save_pickle(p)
+                with open(cache, "wb") as f:
+                    pickle.dump((self.bk.root, self.bk.size), f, protocol=pickle.HIGHEST_PROTOCOL)
             except Exception:
                 pass
-
-    def _build_prefix_cache(self):
-        buckets: dict[str, list[str]] = defaultdict(list)
-        for w in self.sorted_words:
-            for n in range(1, min(PREFIX_CACHE_LEN, len(w)) + 1):
-                buckets[w[:n]].append(w)
-        self.prefix_top = {
-            p: heapq.nlargest(PREFIX_CACHE_K, ws, key=self.freq.__getitem__)
-            for p, ws in buckets.items()
-        }
+            finally:
+                sys.setrecursionlimit(old)
 
     # -------------------------------------------------------------- learning
     def _learned_path(self):
         return os.path.join(self.data_dir, "learned.json") if self.data_dir else None
+
+    def _add_vocab(self, w: str):
+        if w not in self.freq:
+            self.trie.insert(w, 1)
+            self.bk.add(w)
+            self._cache.clear()
 
     def _load_learned(self):
         p = self._learned_path()
@@ -185,8 +178,8 @@ class Engine:
                 self.user_bigrams[prev] = Counter(nxt)
             self.ignored = set(d.get("ignored", []))
             for w, c in self.user_words.items():
-                if c >= LEARN_THRESHOLD and w not in self.freq:
-                    self.sym.create_dictionary_entry(w, 1)
+                if c >= LEARN_THRESHOLD:
+                    self._add_vocab(w)
         except Exception:
             pass
 
@@ -214,9 +207,17 @@ class Engine:
             self.user_words[w] += 1
             if prev:
                 self.user_bigrams[prev.lower()][w] += 1
-            if self.user_words[w] == LEARN_THRESHOLD and w not in self.freq:
-                self.sym.create_dictionary_entry(w, 1)
+            if self.user_words[w] == LEARN_THRESHOLD:
+                self._add_vocab(w)
             self.dirty = True
+
+    def unlearn(self, word: str):
+        """The user replaced `word` with a correction: forget that it was typed."""
+        w = word.lower()
+        with self.lock:
+            if self.user_words.get(w, 0) > 0:
+                self.user_words[w] -= 1
+                self.dirty = True
 
     def ignore(self, word: str):
         """User undid an autocorrect: never correct this word again."""
@@ -224,65 +225,20 @@ class Engine:
         with self.lock:
             self.ignored.add(w)
             self.user_words[w] += LEARN_THRESHOLD
-            if w not in self.freq:
-                self.sym.create_dictionary_entry(w, 1)
+            self._add_vocab(w)
             self.dirty = True
 
     # --------------------------------------------------------------- queries
     def is_known(self, word: str) -> bool:
         w = word.lower()
-        return (w in self.freq or w in self.ignored
+        return (self.trie.search(w) or w in self.ignored
                 or self.user_words.get(w, 0) >= LEARN_THRESHOLD)
 
-    def _score(self, word: str, base: int, learned: int) -> float:
+    def _score(self, base: int, learned: int) -> float:
         return math.log10(base + 1) + LEARN_WEIGHT * math.log2(1 + learned)
 
-    def complete(self, prefix: str, prev: str | None = None, k: int = 3) -> list[str]:
-        """Most likely words starting with `prefix` (excluding prefix itself)."""
-        p = prefix.lower()
-        if not p:
-            return []
-        cands: dict[str, float] = {}
-        # context: words that often follow `prev` and match the prefix
-        if prev:
-            pv = prev.lower()
-            for w, c in self.bigrams.get(pv, ())[:400]:
-                if w.startswith(p) and w != p:
-                    cands[w] = 4 + self._score(w, c, self.user_bigrams[pv][w] if pv in self.user_bigrams else 0)
-            for w, c in self.user_bigrams.get(pv, {}).items():
-                if w.startswith(p) and w != p:
-                    cands[w] = max(cands.get(w, 0), 4 + self._score(w, 0, c))
-        # unigram completions
-        if len(p) <= PREFIX_CACHE_LEN:
-            pool = self.prefix_top.get(p, [])
-        else:
-            lo = bisect.bisect_left(self.sorted_words, p)
-            hi = bisect.bisect_left(self.sorted_words, p + "￿")
-            pool = heapq.nlargest(PREFIX_CACHE_K, self.sorted_words[lo:hi], key=self.freq.__getitem__)
-        for w in pool:
-            if w != p:
-                s = self._score(w, self.freq[w], self.user_words.get(w, 0))
-                cands[w] = max(cands.get(w, 0), s)
-        for w, c in self.user_words.items():
-            if w.startswith(p) and w != p and c >= LEARN_THRESHOLD:
-                s = self._score(w, self.freq.get(w, 0), c)
-                cands[w] = max(cands.get(w, 0), s)
-        return [w for w, _ in sorted(cands.items(), key=lambda t: -t[1])[:k]]
-
-    def correct(self, word: str, k: int = 3, prev: str | None = None) -> list[tuple[str, int, int]]:
-        """Spelling candidates as (term, distance, count), best first."""
-        w = word.lower()
-        if w in CONTRACTIONS:
-            return [(CONTRACTIONS[w], 0, 10**9)]
-        max_d = 1 if len(w) <= 4 else 2
-        res = self.sym.lookup(w, Verbosity.CLOSEST, max_edit_distance=max_d,
-                              transfer_casing=False)
-        out = [(r.term, r.distance, r.count) for r in res if r.term != w]
-        # noisy-channel style ranking: corpus frequency x how likely the typo is
-        out.sort(key=lambda t: (t[1], -(self._score(t[0], t[2], self.user_words.get(t[0], 0))
-                                       + math.log10(typo_likelihood(w, t[0]))
-                                       + self._context(prev, t[0]))))
-        return out[:k]
+    def bigram_count(self, prev: str, word: str) -> int:
+        return self.bigram_index.get(prev, {}).get(word, 0)
 
     def _context(self, prev: str | None, word: str) -> float:
         """Bonus for candidates that often follow the previous word (bigram)."""
@@ -292,39 +248,97 @@ class Engine:
         c = self.bigram_count(pv, word) + 1000 * self.user_bigrams.get(pv, {}).get(word, 0)
         return 0.5 * math.log10(1 + c)
 
+    def complete(self, prefix: str, prev: str | None = None, k: int = 3) -> list[str]:
+        """Most likely words starting with `prefix` (excluding prefix itself)."""
+        p = prefix.lower()
+        if not p:
+            return []
+        cands: dict[str, float] = {}
+        if prev:                       # words that often follow `prev` and match
+            pv = prev.lower()
+            ub = self.user_bigrams.get(pv, {})
+            for w, c in self.bigrams.get(pv, ())[:400]:
+                if w.startswith(p) and w != p:
+                    cands[w] = 4 + self._score(c, ub.get(w, 0))
+            for w, c in ub.items():
+                if w.startswith(p) and w != p:
+                    cands[w] = max(cands.get(w, 0), 4 + self._score(0, c))
+        for w, f in self.trie.top_k(p, TOPK_POOL):          # Module 2
+            if w != p:
+                s = self._score(f, self.user_words.get(w, 0))
+                cands[w] = max(cands.get(w, 0), s)
+        for w, c in self.user_words.items():
+            if c >= LEARN_THRESHOLD and w.startswith(p) and w != p:
+                s = self._score(self.freq.get(w, 0), c)
+                cands[w] = max(cands.get(w, 0), s)
+        return [w for w, _ in sorted(cands.items(), key=lambda t: -t[1])[:k]]
+
+    def _candidates(self, w: str) -> list[tuple[str, int]]:
+        """(word, edit distance) within 1 (or 2 for longer words), cached."""
+        hit = self._cache.get(w)
+        if hit is not None:
+            self._cache.move_to_end(w)
+            return hit
+        found = {t: dist for t, dist in self.bk.search(w, 1)}         # Module 3
+        for i in range(len(w) - 1):                                  # transpositions
+            t = w[:i] + w[i + 1] + w[i] + w[i + 2:]
+            if t != w and self.trie.search(t):
+                found[t] = 1
+        if not found and len(w) >= 5:
+            found = {t: damerau_osa(w, t) for t, _ in self.bk.search(w, 2)}
+        found.pop(w, None)
+        out = list(found.items())
+        self._cache[w] = out
+        if len(self._cache) > 4096:
+            self._cache.popitem(last=False)
+        return out
+
+    def correct(self, word: str, k: int = 3, prev: str | None = None) -> list[tuple[str, int, int]]:
+        """Spelling candidates as (term, distance, count), best first."""
+        w = word.lower()
+        if w in CONTRACTIONS:
+            return [(CONTRACTIONS[w], 0, 10**9)]
+        with self.lock:
+            cands = self._candidates(w)
+        out = [(t, dist, self.freq.get(t, 0)) for t, dist in cands]
+        # noisy-channel ranking: corpus frequency x how likely the typo is x context
+        out.sort(key=lambda t: (t[1], -(self._score(t[2], self.user_words.get(t[0], 0))
+                                       + math.log10(typo_likelihood(w, t[0]))
+                                       + self._context(prev, t[0]))))
+        return out[:k]
+
     def suggest(self, word: str, prev: str | None = None, k: int = 3) -> tuple[str, list[str]]:
         """Suggestions for the word being typed. Returns (mode, words)."""
         if len(word) < 2 or not WORD_RE.match(word.rstrip("'")):
             return "", []
         known = self.is_known(word)
         comps = self.complete(word, prev, k)
-        corrs = [] if known else [t for t, _, _ in self.correct(word, k, prev)]
         # A fragment that begins real words (e.g. "algo") is a completion;
         # one that begins none (e.g. "helo", "accomodat") is a misspelling.
         if comps:
+            corrs = [] if known else [t for t, _, _ in self.correct(word, k, prev)]
             items = comps + [c for c in corrs if c not in comps]
             mode = "complete"
         else:
-            items = corrs
+            items = [] if known else [t for t, _, _ in self.correct(word, k, prev)]
             mode = "spelling"
-        items = [match_case(word, w) for w in items[:k]]
-        return mode, items
+        return mode, [match_case(word, w) for w in items[:k]]
+
+    def fixes(self, word: str, prev: str | None = None, k: int = 3) -> list[str]:
+        """Corrections for a finished word that is not in the vocabulary."""
+        if not WORD_RE.match(word) or self.is_known(word):
+            return []
+        return [match_case(word, t) for t, _, _ in self.correct(word, k, prev)]
 
     def predict(self, prev: str, prev2: str | None = None, k: int = 3) -> list[str]:
-        """Most likely next words after `prev`."""
+        """Most likely next words after `prev` (bigram model)."""
         pv = prev.lower()
         cands: dict[str, float] = {}
         for w, c in self.bigrams.get(pv, ())[:50]:
-            cands[w] = self._score(w, c, 0)
+            cands[w] = self._score(c, 0)
         for w, c in self.user_bigrams.get(pv, {}).items():
-            cands[w] = self._score(w, self.bigram_count(pv, w), c) + 1
+            cands[w] = self._score(self.bigram_count(pv, w), c) + 1
         return [w for w, _ in sorted(cands.items(), key=lambda t: -t[1])[:k]]
-
-    def bigram_count(self, prev: str, word: str) -> int:
-        for w, c in self.bigrams.get(prev, ()):
-            if w == word:
-                return c
-        return 0
 
     def autocorrect(self, word: str, mid_sentence: bool, prev: str | None = None) -> str | None:
         """Return a confident correction for a finished word, or None."""
@@ -347,6 +361,6 @@ class Engine:
             return None
         term, dist, count = cands[0]
         if dist == 1 or (dist == 2 and len(word) >= 7):
-            if count >= 5000 or self.user_words.get(term, 0) >= LEARN_THRESHOLD:
+            if count >= MIN_AUTOCORRECT_FREQ or self.user_words.get(term, 0) >= LEARN_THRESHOLD:
                 return match_case(word, term)
         return None

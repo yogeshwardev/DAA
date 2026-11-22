@@ -36,7 +36,7 @@ def main():
     ui_q: queue.Queue = queue.Queue()
     engine = Engine(ddir)
     assistant = Assistant(engine, settings, ui_q)
-    popup = Popup(root, on_pick=lambda i: assistant.events.put(("accept", i)))
+    popup = Popup(root)
 
     def quit_app():
         ui_q.put(("quit",))
@@ -61,8 +61,8 @@ def main():
             while True:
                 msg = ui_q.get_nowait()
                 if msg[0] == "show":
-                    _, mode, items, rect, _t = msg
-                    assistant.popup_rect = popup.show(mode, items, rect)
+                    _, mode, items, rect, target = msg
+                    assistant.popup_rect, assistant.popup_cells = popup.show(mode, items, rect, target)
                 elif msg[0] == "hide":
                     popup.hide()
                 elif msg[0] == "quit":

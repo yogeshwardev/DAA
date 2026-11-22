@@ -1,0 +1,4 @@
+frequency_dictionary_en_82_765.txt and frequency_bigramdictionary_en_243_342.txt
+come from the SymSpell project by Wolf Garbe (MIT License), derived from the
+Google Books Ngram data and SCOWL. They are used here only as the vocabulary
+and frequency source; all algorithms in this project are implemented from scratch.

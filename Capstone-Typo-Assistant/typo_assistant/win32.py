@@ -48,7 +48,14 @@ user32.SendInput.argtypes = (wt.UINT, ctypes.POINTER(INPUT), ctypes.c_int)
 user32.SendInput.restype = wt.UINT
 
 
+user32.MapVirtualKeyW.restype = wt.UINT
+
+
 def _key(vk=0, scan=0, flags=0) -> INPUT:
+    if vk and not scan:
+        # Chromium/Electron apps (browsers, VS Code, WhatsApp) also look at the
+        # hardware scan code; a zero scan code can make them ignore the key.
+        scan = user32.MapVirtualKeyW(vk, 0)
     i = INPUT(type=INPUT_KEYBOARD)
     i.ki = KEYBDINPUT(vk, scan, flags, 0, INJECT_TAG)
     return i

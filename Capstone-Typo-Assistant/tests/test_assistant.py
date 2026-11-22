@@ -63,6 +63,7 @@ class Harness:
             mock.patch.object(win32, "release_modifiers", lambda: None),
             mock.patch.object(win32, "caret_rect", return_value=(0, 0, 1, 10)),
             mock.patch.object(win32, "cursor_pos", return_value=(0, 0)),
+            mock.patch.object(win32, "key_down", return_value=False),
         ]
         for p in self._patches:
             p.start()
@@ -71,36 +72,50 @@ class Harness:
         for p in self._patches:
             p.stop()
 
+    def step(self, ev):
+        """What the worker does per event, then the popup render after the burst."""
+        self.a._handle(ev)
+        if self.a.dirty:
+            self.a.dirty = False
+            self.a._render()
+
     # -- simulate the user pressing keys; the editor echoes printable chars --
     def type(self, s):
         for ch in s:
             if ch == " ":
                 self.ed.insert(" ")
-                self.a._handle(("key", keyboard.Key.space, False))
+                self.step(("key", keyboard.Key.space, False))
             elif ch == "\n":
-                self.a._handle(("key", keyboard.Key.enter, False))
+                self.step(("key", keyboard.Key.enter, False))
             else:
                 self.ed.insert(ch)
-                self.a._handle(("char", ch, False))
+                self.step(("char", ch, False))
         return self
 
     def backspace(self):
         # A real Backspace keypress always deletes one char first (the app never
         # suppresses Backspace); on the undo path the app then rewrites the word.
         self.ed.backspaces(1)
-        self.a._handle(("key", keyboard.Key.backspace, False))
+        self.step(("key", keyboard.Key.backspace, False))
         return self
 
-    def accept(self, i):
-        self.a._handle(("accept", i))
+    def accept(self, i, press_ctrl=True):
+        if press_ctrl:   # the real Ctrl key-down reaches the worker as its own event
+            self.step(("key", keyboard.Key.ctrl_l, True))
+        self.step(("accept", i))
         return self
 
-    def suggestions(self):
-        items = []
+    def popup(self):
+        """(mode, items, target) of the last popup shown, or None if hidden."""
+        last = None
         while not self.ui.empty():
             m = self.ui.get()
-            items = [] if m[0] == "hide" else list(m[2])
-        return items
+            last = None if m[0] == "hide" else (m[1], list(m[2]), m[4])
+        return last
+
+    def suggestions(self):
+        p = self.popup()
+        return p[1] if p else []
 
 
 class AssistantTest(unittest.TestCase):
@@ -178,6 +193,64 @@ class AssistantTest(unittest.TestCase):
         def case(h):
             h.type("hello world. ")
             self.assertEqual(h.a.prev, [])
+        self.run_case(case)
+
+    def test_ctrl1_replaces_misspelled_word_mid_typing(self):
+        def case(h):
+            h.type("I will recie")
+            mode, items, _ = h.popup()
+            self.assertEqual(mode, "spelling")
+            h.accept(0)
+            self.assertEqual(h.ed.text, "I will " + items[0] + " ")
+            self.assertNotIn("recie", h.ed.text)
+        self.run_case(case)
+
+    def test_fix_previous_word_after_space(self):
+        """The reported bug: a wrong word followed by space, then Ctrl+1."""
+        def case(h):
+            h.type("I will recieve ")
+            mode, items, target = h.popup()
+            self.assertEqual((mode, target), ("fix", "recieve"))
+            self.assertEqual(items[0], "receive")
+            h.accept(0)
+            self.assertEqual(h.ed.text, "I will receive ")
+        self.run_case(case, autocorrect=False)
+
+    def test_fix_keeps_punctuation(self):
+        def case(h):
+            h.type("it was wierd,")
+            mode, items, _ = h.popup()
+            self.assertEqual(mode, "fix")
+            h.accept(0)
+            self.assertEqual(h.ed.text, "it was weird,")
+        self.run_case(case, autocorrect=False)
+
+    def test_name_is_offered_not_forced(self):
+        def case(h):
+            h.type("hello Wierd ")
+            self.assertEqual(h.ed.text, "hello Wierd ")      # no silent autocorrect
+            mode, items, _ = h.popup()
+            self.assertEqual(mode, "fix")
+            h.accept(0)
+            self.assertEqual(h.ed.text, "hello Weird ")
+        self.run_case(case)
+
+    def test_modifier_keys_keep_popup_state(self):
+        def case(h):
+            h.type("the algo")
+            for k in (keyboard.Key.shift, keyboard.Key.ctrl_l, keyboard.Key.alt_l):
+                h.step(("key", k, True))
+            h.accept(0)
+            self.assertEqual(h.ed.text, "the algorithm ")
+        self.run_case(case)
+
+    def test_next_word_then_chain(self):
+        def case(h):
+            h.type("thank ")
+            mode, items, _ = h.popup()
+            self.assertEqual((mode, items[0]), ("next", "you"))
+            h.accept(0)
+            self.assertEqual(h.ed.text, "thank you ")
         self.run_case(case)
 
     def test_code_identifier_untouched(self):

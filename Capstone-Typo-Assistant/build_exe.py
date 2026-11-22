@@ -17,7 +17,7 @@ if not os.path.exists(ENTRY):
 cmd = [
     sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
     "--onefile", "--windowed", "--name", "TypoAssistant",
-    "--collect-data", "symspellpy",
+    "--add-data", os.path.join("typo_assistant", "data") + os.pathsep + os.path.join("typo_assistant", "data"),
     "--collect-submodules", "pynput",
     "--collect-submodules", "pystray",
     "--hidden-import", "PIL._tkinter_finder",
