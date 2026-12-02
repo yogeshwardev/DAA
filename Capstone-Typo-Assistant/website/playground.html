@@ -6,8 +6,8 @@
 <title>Typing Lab — Typo Assistant</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%236a3df5%22/%3E%3Cstop offset=%221%22 stop-color=%22%2300b3c7%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22url(%23g)%22/%3E%3Ctext x=%2232%22 y=%2242%22 font-family=%22Arial%22 font-weight=%22bold%22 font-size=%2228%22 fill=%22white%22 text-anchor=%22middle%22%3EAb%3C/text%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2210%22 fill=%22%23e8c547%22/%3E%3Ctext x=%2232%22 y=%2242%22 font-family=%22Consolas,monospace%22 font-weight=%22bold%22 font-size=%2226%22 fill=%22%23111%22 text-anchor=%22middle%22%3EAb%3C/text%3E%3C/svg%3E">
 <link rel="canonical" href="https://typo.benzo.co.in/playground.html">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -29,9 +29,9 @@
 <div class="wrap">
   <div class="lab-head">
     <div>
-      <span class="kicker">Typing Lab</span>
-      <h1>Type here and watch the <span class="grad">algorithms work</span></h1>
-      <p>The same engine as the desktop app (Trie, top-k heap, edit-distance DP, BK-tree), running live in your browser.</p>
+      <span class="kicker">Try the engine</span>
+      <h1>Typing Lab</h1>
+      <p>Type in the box. The panels on the right show what the Trie, the heap, the DP table and the BK-tree did for the current word. This is the same engine as the desktop app, ported to JavaScript.</p>
     </div>
     <div class="toolbar">
       <div class="seg" id="engine-toggle">
@@ -43,7 +43,7 @@
 
   <div class="lab">
     <div>
-      <div class="editor-card glow-border">
+      <div class="editor-card">
         <div class="editor-top">
           <div class="status" id="status"><span class="led"></span><span id="status-text">Loading dictionary…</span></div>
           <div class="toolbar">
@@ -61,11 +61,11 @@
         </div>
       </div>
       <div class="samples">
-        <span style="font-size:13.5px;color:var(--ink-3);align-self:center">Play a sample:</span>
-        <button class="sample" data-s="0">✨ Autocorrect</button>
-        <button class="sample" data-s="1">⚡ Completion</button>
-        <button class="sample" data-s="2">🩹 Fix the last word</button>
-        <button class="sample" data-s="3">🔮 Next-word chain</button>
+        <span class="label">Play a sample:</span>
+        <button class="sample" data-s="0">Autocorrect</button>
+        <button class="sample" data-s="1">Completion</button>
+        <button class="sample" data-s="2">Fix the last word</button>
+        <button class="sample" data-s="3">Next-word chain</button>
       </div>
     </div>
 
@@ -87,7 +87,7 @@
 
       <div class="panel">
         <h4>Module 2 · Top-k min-heap <span class="pill" id="heap-pill">k = 5</span></h4>
-        <p class="hint">The 5 best completions; amber is the heap minimum, replaced first</p>
+        <p class="hint">The 5 best completions. The yellow bar is the heap minimum, the first to be replaced</p>
         <div class="heap" id="heap" style="height:96px;margin-bottom:26px"></div>
         <div id="heap-info" style="font-size:12.5px;color:var(--ink-3)"></div>
       </div>

@@ -5,19 +5,12 @@ const $ = (s, r = document) => r.querySelector(s);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* nav shadow + reveal on scroll */
+/* nav border + reveal on scroll */
 addEventListener("scroll", () => $("#nav").classList.toggle("scrolled", scrollY > 8), { passive: true });
 const io = new IntersectionObserver((es) => es.forEach((e) => {
   if (e.isIntersecting) { e.target.classList.add("in"); e.target.dispatchEvent(new Event("reveal")); io.unobserve(e.target); }
 }), { threshold: 0.18 });
 document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
-document.addEventListener("pointermove", (e) => {          // cursor spotlight on glass cards
-  const card = e.target.closest(".card, .module, .stat, .chart");
-  if (!card) return;
-  const r = card.getBoundingClientRect();
-  card.style.setProperty("--mx", `${e.clientX - r.left}px`);
-  card.style.setProperty("--my", `${e.clientY - r.top}px`);
-}, { passive: true });
 
 /* ---------------------------------------------------- hero typing demo */
 const body = $("#mock-body");
@@ -102,7 +95,7 @@ async function trieAnim() {
     out.innerHTML = "";
     for (let i = 1; i < nodes.length; i++) { await sleep(520); nodes[i].classList.add("on"); }
     await sleep(400);
-    out.innerHTML = '10 words below this node · top 3: <b style="color:var(--violet)">algorithm</b> · algorithms · algonquin<br><span style="color:var(--ink-3)">found after visiting only 19 nodes</span>';
+    out.innerHTML = '10 words below this node · top 3: <b style="color:var(--accent)">algorithm</b> · algorithms · algonquin<br><span style="color:var(--ink-3)">found after visiting only 19 nodes</span>';
     await sleep(3400);
   }
 }
@@ -140,19 +133,7 @@ dpEl.closest(".module").addEventListener("reveal", async () => {
   dpEl.querySelector(`td[data-i="${A.length}"][data-j="${B.length}"]`).classList.add("ans");
 }, { once: true });
 
-/* --------------------------------------------- counters + charts */
-function countUp(el) {
-  const end = +el.dataset.count, dec = +el.dataset.dec || 0, suf = el.dataset.suffix || "";
-  const t0 = performance.now(), dur = 1300;
-  const step = (t) => {
-    const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
-    el.textContent = (end * e).toFixed(dec) + suf;
-    if (p < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-document.querySelectorAll("[data-count]").forEach((el) => el.closest(".reveal").addEventListener("reveal", () => countUp(el), { once: true }));
-
+/* --------------------------------------------- benchmark charts */
 function barsInto(el, rows, max, fmt) {
   el.innerHTML = rows.map((r) => `
     <div class="bar-row"><div>${r.label}</div>
