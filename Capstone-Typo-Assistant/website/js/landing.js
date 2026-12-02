@@ -11,6 +11,13 @@ const io = new IntersectionObserver((es) => es.forEach((e) => {
   if (e.isIntersecting) { e.target.classList.add("in"); e.target.dispatchEvent(new Event("reveal")); io.unobserve(e.target); }
 }), { threshold: 0.18 });
 document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+document.addEventListener("pointermove", (e) => {          // cursor spotlight on glass cards
+  const card = e.target.closest(".card, .module, .stat, .chart");
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+  card.style.setProperty("--my", `${e.clientY - r.top}px`);
+}, { passive: true });
 
 /* ---------------------------------------------------- hero typing demo */
 const body = $("#mock-body");
@@ -27,9 +34,10 @@ function showPopup(mode, items, label) {
   popup.className = "popup";
   popup.innerHTML = `<span class="mode ${mode === "fix" ? "fix" : ""}">${label || mode}</span>` +
     items.map((w, i) => `<span class="chip"><kbd>Ctrl+${i + 1}</kbd>${w}</span>`).join("");
-  popup.style.left = Math.max(0, caret.offsetLeft - 40) + "px";
   popup.style.top = caret.offsetTop + caret.offsetHeight + 8 + "px";
   body.appendChild(popup);
+  // keep the popup inside the editor window
+  popup.style.left = Math.max(12, Math.min(caret.offsetLeft - 40, body.clientWidth - popup.offsetWidth - 12)) + "px";
 }
 function hidePopup() { if (popup) { popup.remove(); popup = null; } }
 function flashChip(i) { if (popup) popup.querySelectorAll(".chip")[i].classList.add("sel"); }

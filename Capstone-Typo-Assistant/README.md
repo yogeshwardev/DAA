@@ -8,7 +8,9 @@ Supervisor: **Dr Sairam**
 |---|---|---|
 | 192465067 | N D Yogeshwar | Module 1 – Vocabulary Loading & Trie Construction |
 | 192373057 | P Harthik | Module 2 – Prefix Autocomplete with Top-k Heap |
-| 192373062 | G Abhinay | Module 3 – Spell Suggestion (Edit Distance DP), BK-Tree Optimisation & Interface |
+| 192521016 | S. Srinath | Module 3 – Spell Suggestion (Edit Distance DP), BK-Tree Optimisation & Interface |
+
+**Live website: <https://typo.benzo.co.in>**
 
 The engine suggests completions, corrects misspellings and predicts the next
 word. It ships in two forms:
@@ -84,9 +86,24 @@ hook so the app you type in never loses focus.
 python -m http.server 8765 --directory website
 ```
 
-Then open <http://localhost:8765>. `index.html` is the landing page;
-`playground.html` is the Typing Lab, with sample scripts and an **Off** mode
-that turns it into a plain editor for testing the Windows app.
+Then open <http://localhost:8765>:
+
+* `index.html`: landing page with an animated typing demo, the three modules and live results.
+* `playground.html`: the Typing Lab, with sample scripts and an **Off** mode that
+  turns it into a plain editor for testing the Windows app.
+
+### Deploy on Cloudflare Pages
+
+The site is static (no build step). Any of these works:
+
+* **Dashboard upload:** Cloudflare dashboard → Workers & Pages → Create → Pages →
+  *Upload assets* → drag the `website` folder → Deploy.
+* **From GitHub:** Pages → *Connect to Git* → pick the `DAA` repo; framework preset
+  *None*, build command empty, build output directory `Capstone-Typo-Assistant/website`.
+* **CLI:** `npx wrangler pages deploy website --project-name typo-assistant`
+
+`website/_headers` adds caching for the word lists and basic security headers;
+`website/404.html` is served for unknown paths.
 
 ## Tests
 
@@ -108,9 +125,9 @@ python -m unittest discover -s tests -t .
 ```
 typo_assistant/    algorithms.py (modules 1-3), engine.py (ranking), assistant.py (state machine),
                    win32.py, popup.py, tray.py, settings.py, app.py, data/ (word lists)
-website/           index.html, playground.html, css/, js/engine.js (JS port), data/
+website/           index.html, playground.html, css/, js/, data/
 benchmarks/        run_benchmarks.py, results.json, RESULTS.md
-presentation/      capstone slides (PDF)
+presentation/      capstone slides (.pptx and .pdf)
 tests/             38 unit tests
 ```
 

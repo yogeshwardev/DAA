@@ -1,0 +1,12 @@
+// Cloudflare Workers static-assets deploy for the Typo Assistant website.
+// Deploy with:  npx wrangler deploy   (from this folder)
+{
+  "name": "daa",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "typo.benzo.co.in", "custom_domain": true }],
+  "assets": {
+    "directory": "./website",
+    "not_found_handling": "404-page"
+  }
+}

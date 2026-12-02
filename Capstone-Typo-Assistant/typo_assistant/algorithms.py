@@ -6,7 +6,7 @@ Module 2 - Prefix autocomplete with a top-k min-heap     (P Harthik)
     Walk to the prefix node in O(L), traverse its subtree and keep the k most
     frequent words in a min-heap of size k: O(L + S log k), S = subtree size.
     Subtree-max pruning skips branches that cannot beat the heap minimum.
-Module 3 - Spell suggestion with edit-distance DP and a BK-tree (G Abhinay)
+Module 3 - Spell suggestion with edit-distance DP and a BK-tree (S. Srinath)
     Levenshtein distance by dynamic programming, O(m x n) per pair.
     Brute force compares the query with every word: O(N x m x n).
     A BK-tree uses the triangle inequality to visit only children whose edge
