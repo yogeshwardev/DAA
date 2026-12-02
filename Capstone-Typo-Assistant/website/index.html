@@ -7,13 +7,15 @@
 <meta name="description" content="System-wide autocomplete, spelling suggestions, autocorrect and next-word prediction for Windows, built on a Trie, a top-k min-heap, edit-distance DP and a BK-tree.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Serif:ital@1&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2210%22 fill=%22%23e8c547%22/%3E%3Ctext x=%2232%22 y=%2242%22 font-family=%22Consolas,monospace%22 font-weight=%22bold%22 font-size=%2226%22 fill=%22%23111%22 text-anchor=%22middle%22%3EAb%3C/text%3E%3C/svg%3E">
+<meta name="author" content="N D Yogeshwar">
+<meta name="copyright" content="© 2026 N D Yogeshwar">
 <link rel="canonical" href="https://typo.benzo.co.in/">
 <meta property="og:url" content="https://typo.benzo.co.in/">
 <link rel="stylesheet" href="css/style.css">
 </head>
-<body data-own-reveal>
+<body data-own-reveal data-intro>
 
 <nav class="nav" id="nav">
   <div class="wrap">
@@ -29,17 +31,22 @@
 </nav>
 
 <header class="hero">
+  <canvas class="trie-bg" id="trie-bg"></canvas>
   <div class="wrap hero-grid">
     <div>
-      <span class="eyebrow">CSA0618 Design and Analysis of Algorithms · Capstone project</span>
-      <h1>Autocomplete and spelling suggestions for any text box in Windows</h1>
-      <p class="lead">Typo Assistant runs in the system tray. As you type in Word, Chrome, Notepad or anything else, it suggests completions, fixes misspelt words and predicts the next word. Underneath it is a Trie, a top-k min-heap, edit-distance DP and a BK-tree.</p>
+      <span class="eyebrow">CSA0618 · Design and Analysis of Algorithms · Capstone</span>
+      <h1>
+        <span class="line"><span style="--d:0">Every app.</span></span>
+        <span class="line"><span style="--d:1">Every word.</span></span>
+        <span class="line"><span style="--d:2">Spelt <span class="kinetic" id="kinetic">right</span>.</span></span>
+      </h1>
+      <p class="lead">Typo Assistant sits in the Windows tray and <span class="mark">completes, corrects and predicts words in any app</span> you type in: Word, Chrome, Notepad, WhatsApp, VS Code. Underneath: a Trie, a top-k min-heap, edit-distance DP and a BK-tree.</p>
       <div class="cta">
-        <a class="btn btn-primary" href="playground.html">Open the Typing Lab</a>
-        <a class="btn btn-ghost" href="https://github.com/yogeshwardev/DAA/tree/main/Capstone-Typo-Assistant" target="_blank" rel="noopener">Source on GitHub</a>
+        <a class="btn btn-primary" href="playground.html">Open the Typing Lab <span class="arr">→</span></a>
+        <a class="btn btn-ghost" href="#how">How it works</a>
       </div>
       <div class="hero-meta">
-        <span><b id="m-words">82,834</b>words</span>
+        <span><b id="m-words" data-count="82834" data-dec="0">82,834</b>words in the Trie</span>
         <span><b id="m-latency">0.068 ms</b>per completion</span>
         <span><b id="m-acc">94.5%</b>typos fixed at rank 1</span>
       </div>
@@ -54,25 +61,26 @@
   </div>
 </header>
 
-<div class="apps">
-  <div class="wrap">Tested in <b>Notepad</b>, <b>Microsoft Word</b>, <b>Chrome</b>, <b>Edge</b>, <b>VS Code</b>, <b>WhatsApp Desktop</b> and <b>Teams</b>. It reads keystrokes through a global hook, so no per-app plug-in is needed.</div>
+<div class="ticker" id="ticker" aria-label="Typos the engine fixes">
+  <div class="ticker-row"></div>
+  <div class="ticker-row rev"></div>
 </div>
 
 <!-- ======================================================== FEATURES -->
 <section id="features">
   <div class="wrap">
     <div class="section-head reveal">
-      <span class="kicker">01 / What it does</span>
-      <h2>Features</h2>
-      <p>Everything runs on the laptop. No text is sent anywhere.</p>
+      <span class="kicker" data-scramble>01 / What it does</span>
+      <h2 data-split>Six things it does while you type</h2>
+      <p>All of it runs on your laptop. No text is sent anywhere.</p>
     </div>
-    <div class="feature-list reveal">
-      <div class="feature"><span class="n">a.</span><div><h3>Word completion</h3><p>Type <b>algo</b> and it offers <b>algorithm</b>. The Trie finds the words with that prefix; the heap keeps the three most frequent.</p></div></div>
-      <div class="feature"><span class="n">b.</span><div><h3>Spelling suggestions</h3><p>A misspelt word gets the nearest real words by edit distance. The BK-tree means it does not compare against all 82,834 words.</p></div></div>
-      <div class="feature"><span class="n">c.</span><div><h3>Autocorrect on space</h3><p>Common slips like <b>teh</b> become <b>the</b> when you press space. Backspace straight after puts your word back.</p></div></div>
-      <div class="feature"><span class="n">d.</span><div><h3>Next-word prediction</h3><p>After a space it suggests the next word from a table of 243,000 word pairs, e.g. <b>thank</b> then <b>you</b>.</p></div></div>
-      <div class="feature"><span class="n">e.</span><div><h3>Learns your words</h3><p>Names and terms you use often, or keep after an undo, are added to your own dictionary file.</p></div></div>
-      <div class="feature"><span class="n">f.</span><div><h3>Stays out of the way</h3><p>Pause it from the tray icon. It ignores password managers and does not take focus from the app you are typing in.</p></div></div>
+    <div class="fcards">
+      <div class="fcard reveal"><span class="idx">a</span><div class="demo" data-demo="complete"></div><div class="txt"><h3>Word completion</h3><p>Type <b>algo</b> and it offers <b>algorithm</b>. The Trie finds every word with that prefix; the heap keeps the best three.</p></div></div>
+      <div class="fcard reveal d1"><span class="idx">b</span><div class="demo" data-demo="spell"></div><div class="txt"><h3>Spelling suggestions</h3><p>A misspelt word gets the nearest real words by edit distance, found through a BK-tree instead of all 82,834 words.</p></div></div>
+      <div class="fcard reveal d2"><span class="idx">c</span><div class="demo" data-demo="auto"></div><div class="txt"><h3>Autocorrect on space</h3><p>Slips like <b>teh</b> become <b>the</b> when you press space. Backspace straight after puts your word back.</p></div></div>
+      <div class="fcard reveal"><span class="idx">d</span><div class="demo" data-demo="next"></div><div class="txt"><h3>Next-word prediction</h3><p>After a space it suggests what usually comes next, from 243,000 word pairs: <b>thank</b> → <b>you</b>.</p></div></div>
+      <div class="fcard reveal d1"><span class="idx">e</span><div class="demo" data-demo="learn"></div><div class="txt"><h3>Learns your words</h3><p>Names and terms you use often, or keep after an undo, go into your own dictionary.</p></div></div>
+      <div class="fcard reveal d2"><span class="idx">f</span><div class="demo" data-demo="tray"></div><div class="txt"><h3>Stays out of the way</h3><p>Pause it from the tray. It skips password managers and never steals focus from the app you are in.</p></div></div>
     </div>
   </div>
 </section>
@@ -81,11 +89,12 @@
 <section id="how">
   <div class="wrap">
     <div class="section-head reveal">
-      <span class="kicker">02 / How it works</span>
-      <h2>Three modules</h2>
-      <p>Each keystroke goes through the same steps: walk the prefix down the Trie, rank the words below it with a size-k min-heap, and if the word is misspelt, search the BK-tree using edit distance.</p>
+      <span class="kicker" data-scramble>02 / How it works</span>
+      <h2 data-split>Three modules, one keystroke</h2>
+      <p>Each keystroke walks the prefix down the Trie, ranks the words below it with a size-k min-heap, and if the word is misspelt, searches the BK-tree by edit distance.</p>
     </div>
-    <div class="modules">
+    <div class="modules" id="modules">
+      <div class="rail"><i id="rail-fill"></i></div>
       <div class="module reveal">
         <div class="num">M1</div>
         <div>
@@ -108,7 +117,7 @@
           <div class="who">Module lead: <b>P Harthik</b>, 192373057</div>
           <ul>
             <li>Walks to the prefix node, then searches its subtree</li>
-            <li>Keeps only the k best words in a min-heap, so the weakest one is replaced first</li>
+            <li>Keeps only the k best words in a min-heap, so the weakest is replaced first</li>
             <li>Skips any branch whose best frequency cannot beat the heap minimum</li>
           </ul>
           <div class="badges"><span class="badge">O(L + S log k)</span><span class="badge cy">0.07 ms average</span><span class="badge cy">39× fewer nodes visited</span></div>
@@ -138,9 +147,9 @@
 <section id="results">
   <div class="wrap">
     <div class="section-head reveal">
-      <span class="kicker">03 / Results</span>
-      <h2>Measured results</h2>
-      <p>From <code>benchmarks/run_benchmarks.py</code> on the full 82,834-word vocabulary, with a fixed random seed so the numbers can be reproduced.</p>
+      <span class="kicker" data-scramble>03 / Results</span>
+      <h2 data-split>Fast enough for every keystroke</h2>
+      <p>From <code>benchmarks/run_benchmarks.py</code> on the full 82,834-word vocabulary, with a fixed random seed so anyone can reproduce them.</p>
     </div>
     <div class="stats reveal">
       <div class="stat"><div class="v" data-count="0.068" data-dec="3" data-suffix=" ms">0.068 ms</div><div class="l">average completion time (target under 50 ms)</div></div>
@@ -169,14 +178,14 @@
 <section id="controls">
   <div class="wrap">
     <div class="section-head reveal">
-      <span class="kicker">04 / Controls</span>
-      <h2>Keyboard shortcuts</h2>
+      <span class="kicker" data-scramble>04 / Controls</span>
+      <h2 data-split>Four keys to remember</h2>
     </div>
-    <div class="keys reveal">
-      <div class="key-card"><kbd class="big">Ctrl + 1 / 2 / 3</kbd><p>Replace the current word with suggestion 1, 2 or 3</p></div>
-      <div class="key-card"><kbd class="big">Space</kbd><p>Autocorrect a typo it is confident about</p></div>
-      <div class="key-card"><kbd class="big">Backspace</kbd><p>Straight after a fix, undo it</p></div>
-      <div class="key-card"><kbd class="big">Esc</kbd><p>Hide the suggestion popup</p></div>
+    <div class="keys reveal" id="keys">
+      <div class="key-card"><div class="caps"><span class="cap">Ctrl</span>+<span class="cap">1</span></div><p>Replace the current word with suggestion 1. <b>Ctrl+2</b> and <b>Ctrl+3</b> pick the others.</p><div class="eg" data-eg="recieve → <b>receive</b>"></div></div>
+      <div class="key-card"><div class="caps"><span class="cap wide">Space</span></div><p>Autocorrect a typo it is confident about.</p><div class="eg" data-eg="teh␣ → <b>the</b>␣"></div></div>
+      <div class="key-card"><div class="caps"><span class="cap wide">⌫ Back</span></div><p>Straight after a fix, undo it and keep your word.</p><div class="eg" data-eg="the → <b>teh</b> (kept)"></div></div>
+      <div class="key-card"><div class="caps"><span class="cap">Esc</span></div><p>Hide the suggestion popup until the next word.</p><div class="eg" data-eg="popup <b>hidden</b>"></div></div>
     </div>
   </div>
 </section>
@@ -185,16 +194,16 @@
 <section id="team">
   <div class="wrap">
     <div class="section-head reveal">
-      <span class="kicker">05 / Team</span>
-      <h2>Team</h2>
-      <p>SIMATS School of Engineering, Saveetha Institute of Medical and Technical Sciences, Chennai. Supervised by <b>Dr Sairam</b>.</p>
+      <span class="kicker" data-scramble>05 / Team</span>
+      <h2 data-split>The people behind it</h2>
+      <p>SIMATS School of Engineering, Saveetha Institute of Medical and Technical Sciences, Chennai.</p>
     </div>
-    <table class="tbl reveal">
-      <tr><th>Name</th><th>Register no.</th><th>Module</th></tr>
-      <tr><td><b>N D Yogeshwar</b></td><td class="mono">192465067</td><td>M1 · Vocabulary loading and Trie construction</td></tr>
-      <tr><td><b>P Harthik</b></td><td class="mono">192373057</td><td>M2 · Prefix autocomplete with a top-k min-heap</td></tr>
-      <tr><td><b>S. Srinath</b></td><td class="mono">192521016</td><td>M3 · Edit-distance DP, BK-tree and the interface</td></tr>
-    </table>
+    <div class="team reveal">
+      <div class="tcard"><div class="ring"><svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="36"/></svg>NY</div><h3>N D Yogeshwar</h3><div class="reg">192465067</div><div class="role"><b>M1</b>Vocabulary loading and Trie construction</div><div class="big">01</div></div>
+      <div class="tcard"><div class="ring"><svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="36"/></svg>PH</div><h3>P Harthik</h3><div class="reg">192373057</div><div class="role"><b>M2</b>Prefix autocomplete with a top-k min-heap</div><div class="big">02</div></div>
+      <div class="tcard"><div class="ring"><svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="36"/></svg>SS</div><h3>S. Srinath</h3><div class="reg">192521016</div><div class="role"><b>M3</b>Edit-distance DP, BK-tree and the interface</div><div class="big">03</div></div>
+    </div>
+    <p class="supervisor reveal">Supervised by <b>Dr Sairam</b> · Course CSA0618 Design and Analysis of Algorithms</p>
   </div>
 </section>
 
@@ -202,27 +211,28 @@
 <section id="download">
   <div class="wrap download">
     <div class="reveal">
-      <span class="kicker">06 / Download</span>
-      <h2>Run it on Windows 10 or 11</h2>
-      <p>It builds to a single .exe with no installer and no Python needed. It starts in the tray, and <b>Start with Windows</b> can be switched on from the tray menu.</p>
-      <div class="cta" style="margin-top:22px">
-        <a class="btn btn-primary" href="https://github.com/yogeshwardev/DAA/tree/main/Capstone-Typo-Assistant" target="_blank" rel="noopener">Source on GitHub</a>
+      <span class="kicker" data-scramble>06 / Download</span>
+      <h2 data-split>Run it on Windows 10 or 11</h2>
+      <p>It builds to a single .exe: no installer, no Python needed to run it. It starts in the tray, and <b>Start with Windows</b> can be switched on from the tray menu.</p>
+      <div class="cta" style="margin-top:24px">
+        <a class="btn btn-primary" href="https://github.com/yogeshwardev/DAA/tree/main/Capstone-Typo-Assistant" target="_blank" rel="noopener">Source on GitHub <span class="arr">→</span></a>
         <a class="btn btn-ghost" href="playground.html">Try it in the browser</a>
       </div>
     </div>
-    <ol class="reveal d1">
-      <li><code>python build_exe.py</code> builds <code>dist\TypoAssistant.exe</code></li>
-      <li>Run <code>TypoAssistant.exe</code>. The <b>Ab</b> icon appears in the tray</li>
-      <li>Type in any app and pick a suggestion with <code>Ctrl+1</code></li>
-      <li>Right-click the tray icon to pause it or quit</li>
-    </ol>
+    <div class="term reveal d1" id="term">
+      <div class="term-bar"><i></i><i></i><i></i><span>PowerShell</span></div>
+      <div class="term-body" id="term-body"></div>
+    </div>
   </div>
 </section>
 
 <footer>
   <div class="wrap">
-    <span>Autocomplete and Spell-Suggestion Engine for Large Search Vocabularies</span>
-    <span>CSA0618 · SIMATS · 2026</span>
+    <div class="wordmark" id="wordmark">Typo Assistant</div>
+  </div>
+  <div class="wrap">
+    <span class="copy">© 2026 <b>N D Yogeshwar</b>. All rights reserved.</span>
+    <span>Autocomplete and Spell-Suggestion Engine for Large Search Vocabularies · CSA0618 · SIMATS</span>
   </div>
 </footer>
 
